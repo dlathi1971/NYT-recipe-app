@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recipe Nutrition Analyzer</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@300;400;500;600&display=swap');
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #F7F6F2; --surface: #FFFFFF; --ink: #1A1A1A; --ink-secondary: #5A5A5A;
+    --ink-muted: #9A9A9A; --accent: #2D6A4F; --accent-light: #E8F4EF;
+    --rule: #E0DED8; --mono: 'IBM Plex Mono', monospace; --sans: 'IBM Plex Sans', sans-serif;
+  }
+  body { font-family: var(--sans); background: var(--bg); color: var(--ink); min-height: 100vh; padding: 32px 20px; }
+  .app { max-width: 660px; margin: 0 auto; }
+  header { margin-bottom: 28px; }
+  .eyebrow { font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.18em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+  h1 { font-size: 26px; font-weight: 300; letter-spacing: -0.02em; line-height: 1.2; }
+  h1 strong { font-weight: 600; }
+  .subtitle { font-size: 13px; color: var(--ink-secondary); margin-top: 8px; line-height: 1.5; }
+
+  /* Upload zone */
+  .upload-zone { border: 1.5px dashed var(--rule); border-radius: 6px; background: var(--surface); padding: 40px 24px; text-align: center; cursor: pointer; transition: border-color 0.2s, background 0.2s; position: relative; }
+  .upload-zone:hover, .upload-zone.drag-over { border-color: var(--accent); background: var(--accent-light); }
+  .upload-zone input[type="file"] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+  .upload-icon { width: 44px; height: 44px; margin: 0 auto 14px; color: var(--ink-muted); }
+  .upload-label { font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+  .upload-hint { font-family: var(--mono); font-size: 11px; color: var(--ink-muted); }
+
+  .preview-wrap { position: relative; border-radius: 6px; overflow: hidden; background: var(--surface); border: 1px solid var(--rule); margin-bottom: 14px; }
+  .preview-wrap img { width: 100%; max-height: 300px; object-fit: cover; display: block; }
+  .preview-change { position: absolute; top: 10px; right: 10px; background: rgba(255,255,255,0.92); border: 1px solid var(--rule); border-radius: 4px; font-family: var(--mono); font-size: 11px; font-weight: 500; padding: 6px 12px; cursor: pointer; }
+  .btn-primary { width: 100%; background: var(--accent); color: #fff; border: none; border-radius: 6px; font-family: var(--mono); font-size: 13px; font-weight: 500; letter-spacing: 0.06em; padding: 15px; cursor: pointer; transition: opacity 0.15s; }
+  .btn-primary:hover:not(:disabled) { opacity: 0.88; }
+  .btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+  .loading { text-align: center; padding: 48px 24px; background: var(--surface); border-radius: 6px; border: 1px solid var(--rule); }
+  .loading-spinner { width: 30px; height: 30px; border: 2.5px solid var(--rule); border-top-color: var(--accent); border-radius: 50%; animation: spin 0.8s linear infinite; margin: 0 auto 14px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .loading-text { font-family: var(--mono); font-size: 12px; color: var(--ink-secondary); }
+  .error-box { background: #FFF5F5; border: 1px solid #FCC; border-radius: 6px; padding: 16px 20px; font-size: 13px; color: #C00; font-family: var(--mono); }
+
+  /* Results */
+  .nutrition-wrap { margin-top: 4px; }
+  .recipe-title { font-size: 21px; font-weight: 600; letter-spacing: -0.02em; margin-bottom: 4px; }
+  .recipe-servings { font-family: var(--mono); font-size: 11px; color: var(--ink-secondary); margin-bottom: 20px; }
+  .macro-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 22px; }
+  .macro-card { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 14px 12px; text-align: center; }
+  .macro-value { font-size: 26px; font-weight: 600; letter-spacing: -0.03em; line-height: 1; margin-bottom: 2px; }
+  .macro-unit { font-family: var(--mono); font-size: 10px; color: var(--ink-muted); margin-bottom: 5px; }
+  .macro-label { font-size: 11px; font-weight: 500; color: var(--ink-secondary); }
+  .macro-bar-track { height: 3px; background: var(--rule); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .macro-bar-fill { height: 100%; border-radius: 2px; }
+  .bar-protein { background: #2D6A4F; }
+  .bar-carbs { background: #F4A261; }
+  .bar-fat { background: #E76F51; }
+
+  /* FDA label */
+  .label { border: 2px solid var(--ink); border-radius: 4px; overflow: hidden; background: #fff; }
+  .label-header { background: var(--ink); color: #fff; padding: 12px 16px 10px; }
+  .label-header h2 { font-size: 30px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; margin-bottom: 4px; }
+  .label-serving-size { font-size: 12px; opacity: 0.75; font-family: var(--mono); }
+  .label-calories-row { display: flex; align-items: baseline; justify-content: space-between; padding: 8px 16px; border-bottom: 8px solid var(--ink); }
+  .label-calories-label { font-size: 13px; font-weight: 500; }
+  .label-calories-value { font-size: 48px; font-weight: 700; letter-spacing: -0.04em; line-height: 1; }
+  .label-dv-header { font-size: 10px; text-align: right; padding: 5px 16px; color: var(--ink-secondary); border-bottom: 1px solid var(--rule); font-family: var(--mono); }
+  .label-row { display: flex; align-items: center; justify-content: space-between; padding: 5px 16px; border-bottom: 1px solid var(--rule); font-size: 13px; }
+  .label-row.thick-top { border-top: 6px solid var(--ink); }
+  .label-row.sub { padding-left: 30px; }
+  .label-row.sub2 { padding-left: 46px; }
+  .label-row .nutrient-name { font-weight: 700; }
+  .label-row .nutrient-amount { font-family: var(--mono); font-size: 12px; }
+  .label-row .nutrient-dv { font-family: var(--mono); font-size: 11px; color: var(--ink-secondary); min-width: 38px; text-align: right; }
+  .label-footer { padding: 9px 16px; font-size: 10px; color: var(--ink-secondary); border-top: 8px solid var(--ink); font-family: var(--mono); line-height: 1.5; }
+  .ingredients-section { margin-top: 18px; background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 18px; }
+  .section-title { font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); margin-bottom: 12px; }
+  .ingredients-list { list-style: none; display: flex; flex-direction: column; gap: 6px; }
+  .ingredients-list li { font-size: 13px; color: var(--ink-secondary); padding-left: 14px; position: relative; line-height: 1.4; }
+  .ingredients-list li::before { content: '—'; position: absolute; left: 0; color: var(--accent); font-family: var(--mono); font-size: 11px; }
+  .disclaimer { margin-top: 14px; font-family: var(--mono); font-size: 10px; color: var(--ink-muted); line-height: 1.6; padding: 11px 14px; background: var(--surface); border-radius: 4px; border: 1px solid var(--rule); }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="eyebrow">Nutrition Analyzer</div>
+    <h1>Recipe <strong>Nutrition Facts</strong></h1>
+    <p class="subtitle">Upload a photo of a NYT recipe — we'll extract the ingredients and generate a per-serving nutrition label.</p>
+  </header>
+
+  <div id="upload-section">
+    <div class="upload-zone" id="drop-zone">
+      <input type="file" id="file-input" accept="image/*">
+      <svg class="upload-icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.5">
+        <rect x="6" y="10" width="36" height="28" rx="3"/>
+        <circle cx="18" cy="20" r="4"/>
+        <path d="M6 32l10-8 8 6 6-5 12 9"/>
+      </svg>
+      <div class="upload-label">Drop your recipe photo here</div>
+      <div class="upload-hint">or click to browse · JPG, PNG, WEBP, HEIC</div>
+    </div>
+  </div>
+
+  <div id="preview-section" class="hidden">
+    <div class="preview-wrap">
+      <img id="preview-img" src="" alt="Recipe preview">
+      <button class="preview-change" id="change-btn">Change photo</button>
+    </div>
+    <button class="btn-primary" id="analyze-btn">ANALYZE NUTRITION →</button>
+  </div>
+
+  <div id="loading-section" class="hidden">
+    <div class="loading">
+      <div class="loading-spinner"></div>
+      <div class="loading-text">Reading ingredients & calculating nutrition…</div>
+    </div>
+  </div>
+
+  <div id="error-section" class="hidden">
+    <div class="error-box" id="error-msg"></div>
+    <button class="btn-primary" style="margin-top:12px" id="retry-btn">TRY AGAIN →</button>
+  </div>
+
+  <div id="results-section" class="hidden"></div>
+</div>
+
+<script>
+  let imageBase64 = null;
+  let imageMime = 'image/jpeg';
+  const $ = id => document.getElementById(id);
+
+  function showSection(name) {
+    ['upload','preview','loading','error','results'].forEach(s => $(s+'-section').classList.add('hidden'));
+    $(name+'-section').classList.remove('hidden');
+  }
+
+  $('file-input').addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+  const dropZone = $('drop-zone');
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+  function loadFile(file) {
+    imageMime = file.type || 'image/jpeg';
+    const reader = new FileReader();
+    reader.onload = ev => {
+      imageBase64 = ev.target.result.split(',')[1];
+      $('preview-img').src = ev.target.result;
+      showSection('preview');
+    };
+    reader.readAsDataURL(file);
+  }
+
+  $('change-btn').addEventListener('click', () => { imageBase64 = null; $('file-input').value = ''; showSection('upload'); });
+  $('retry-btn').addEventListener('click', () => showSection('preview'));
+  $('analyze-btn').addEventListener('click', analyzeRecipe);
+
+  async function analyzeRecipe() {
+    if (!imageBase64) return;
+    showSection('loading');
+    const prompt = `You are a professional nutritionist. Analyze this recipe photo and extract all ingredients with quantities. Then calculate accurate per-serving nutrition facts using USDA food database values.
+
+Respond ONLY with a valid JSON object (no markdown, no backticks, no preamble) in this exact format:
+{
+  "recipe_name": "string",
+  "servings": number,
+  "serving_description": "string",
+  "ingredients": ["string", ...],
+  "nutrition_per_serving": {
+    "calories": number,
+    "total_fat_g": number,
+    "saturated_fat_g": number,
+    "trans_fat_g": number,
+    "cholesterol_mg": number,
+    "sodium_mg": number,
+    "total_carbs_g": number,
+    "dietary_fiber_g": number,
+    "total_sugars_g": number,
+    "added_sugars_g": number,
+    "protein_g": number,
+    "vitamin_d_mcg": number,
+    "calcium_mg": number,
+    "iron_mg": number,
+    "potassium_mg": number
+  },
+  "notes": "string"
+}`;
+    try {
+      const resp = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: 'claude-sonnet-4-6',
+          max_tokens: 1000,
+          messages: [{ role: 'user', content: [
+            { type: 'image', source: { type: 'base64', media_type: imageMime, data: imageBase64 } },
+            { type: 'text', text: prompt }
+          ]}]
+        })
+      });
+      const data = await resp.json();
+      if (data.error) throw new Error(data.error.message);
+      const raw = data.content.find(b => b.type === 'text')?.text || '';
+      const nutrition = JSON.parse(raw.replace(/```json|```/g,'').trim());
+      renderResults(nutrition);
+    } catch(err) {
+      $('error-msg').textContent = 'Could not analyze this image. Make sure it shows a recipe with a clear ingredient list. (' + err.message + ')';
+      showSection('error');
+    }
+  }
+
+  function pct(key, val) {
+    const dvs = { total_fat_g:78, saturated_fat_g:20, cholesterol_mg:300, sodium_mg:2300, total_carbs_g:275, dietary_fiber_g:28, added_sugars_g:50, vitamin_d_mcg:20, calcium_mg:1300, iron_mg:18, potassium_mg:4700 };
+    return dvs[key] && val ? Math.round(val/dvs[key]*100)+'%' : '';
+  }
+
+  function row(name, amount, dvp, sub, thickTop) {
+    return `<div class="label-row${sub?' sub':''}${thickTop?' thick-top':''}">
+      <span><span class="nutrient-name">${name}</span> <span class="nutrient-amount">${amount}</span></span>
+      <span class="nutrient-dv">${dvp}</span></div>`;
+  }
+  function rowSub(name, amount, dvp, sub2) {
+    return `<div class="label-row${sub2?' sub2':' sub'}">
+      <span>${name} <span class="nutrient-amount">${amount}</span></span>
+      <span class="nutrient-dv">${dvp}</span></div>`;
+  }
+
+  function renderResults(d) {
+    const n = d.nutrition_per_serving;
+    const tot = (n.protein_g||0)+(n.total_carbs_g||0)+(n.total_fat_g||0);
+    const pp = tot ? Math.round(n.protein_g/tot*100) : 0;
+    const pc = tot ? Math.round(n.total_carbs_g/tot*100) : 0;
+    const pf = tot ? Math.round(n.total_fat_g/tot*100) : 0;
+
+    $('results-section').innerHTML = `
+      <div class="nutrition-wrap">
+        <div class="recipe-title">${esc(d.recipe_name)}</div>
+        <div class="recipe-servings">${d.servings} servings · ${esc(d.serving_description)} per serving</div>
+        <div class="macro-bars">
+          <div class="macro-card"><div class="macro-value">${n.protein_g||0}</div><div class="macro-unit">grams</div><div class="macro-label">Protein</div><div class="macro-bar-track"><div class="macro-bar-fill bar-protein" style="width:${pp}%"></div></div></div>
+          <div class="macro-card"><div class="macro-value">${n.total_carbs_g||0}</div><div class="macro-unit">grams</div><div class="macro-label">Carbs</div><div class="macro-bar-track"><div class="macro-bar-fill bar-carbs" style="width:${pc}%"></div></div></div>
+          <div class="macro-card"><div class="macro-value">${n.total_fat_g||0}</div><div class="macro-unit">grams</div><div class="macro-label">Fat</div><div class="macro-bar-track"><div class="macro-bar-fill bar-fat" style="width:${pf}%"></div></div></div>
+        </div>
+        <div class="label">
+          <div class="label-header"><h2>Nutrition Facts</h2><div class="label-serving-size">${d.servings} servings per recipe · Serving: ${esc(d.serving_description)}</div></div>
+          <div class="label-calories-row"><span class="label-calories-label">Calories</span><span class="label-calories-value">${n.calories||0}</span></div>
+          <div class="label-dv-header">% Daily Value*</div>
+          ${row('Total Fat', n.total_fat_g+'g', pct('total_fat_g',n.total_fat_g), false, false)}
+          ${rowSub('Saturated Fat', n.saturated_fat_g+'g', pct('saturated_fat_g',n.saturated_fat_g), false)}
+          ${rowSub('Trans Fat', n.trans_fat_g+'g', '', false)}
+          ${row('Cholesterol', n.cholesterol_mg+'mg', pct('cholesterol_mg',n.cholesterol_mg), false, false)}
+          ${row('Sodium', n.sodium_mg+'mg', pct('sodium_mg',n.sodium_mg), false, false)}
+          ${row('Total Carbohydrate', n.total_carbs_g+'g', pct('total_carbs_g',n.total_carbs_g), false, false)}
+          ${rowSub('Dietary Fiber', n.dietary_fiber_g+'g', pct('dietary_fiber_g',n.dietary_fiber_g), false)}
+          ${rowSub('Total Sugars', n.total_sugars_g+'g', '', false)}
+          ${rowSub('Incl. Added Sugars', n.added_sugars_g+'g', pct('added_sugars_g',n.added_sugars_g), true)}
+          ${row('Protein', n.protein_g+'g', '', false, true)}
+          ${row('Vitamin D', n.vitamin_d_mcg+'mcg', pct('vitamin_d_mcg',n.vitamin_d_mcg), false, true)}
+          ${row('Calcium', n.calcium_mg+'mg', pct('calcium_mg',n.calcium_mg), false, false)}
+          ${row('Iron', n.iron_mg+'mg', pct('iron_mg',n.iron_mg), false, false)}
+          ${row('Potassium', n.potassium_mg+'mg', pct('potassium_mg',n.potassium_mg), false, false)}
+          <div class="label-footer">* The % Daily Value tells you how much a nutrient in a serving contributes to a daily diet. 2,000 calories a day is used for general nutrition advice.</div>
+        </div>
+        <div class="ingredients-section">
+          <div class="section-title">Detected Ingredients</div>
+          <ul class="ingredients-list">${d.ingredients.map(i=>`<li>${esc(i)}</li>`).join('')}</ul>
+        </div>
+        ${d.notes ? `<div class="disclaimer">ℹ️ ${esc(d.notes)}</div>` : ''}
+        <div class="disclaimer">Estimates based on USDA nutritional data. Actual values may vary based on exact ingredients, brands, and preparation. Not a substitute for professional dietary advice.</div>
+        <button class="btn-primary" style="margin-top:18px" id="new-btn">ANALYZE ANOTHER RECIPE →</button>
+      </div>`;
+    showSection('results');
+    $('new-btn').addEventListener('click', () => { imageBase64=null; $('file-input').value=''; $('results-section').innerHTML=''; showSection('upload'); });
+  }
+
+  function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+  // Auto-render the uploaded recipe on load
+  window.addEventListener('load', () => {
+    const preloaded = {"recipe_name":"Salmon with Zucchini & Chickpeas","servings":4,"serving_description":"1 salmon fillet with vegetables","ingredients":["4 (6-oz) skinless salmon fillets","Salt and black pepper","¼ cup extra-virgin olive oil","1½ lbs zucchini (about 3 medium), cut into ⅛-inch half-moons","5 garlic cloves, minced","Pinch of crushed red pepper (optional)","1 (15–16 oz) can chickpeas, drained and rinsed","1 medium lemon, zested and juiced"],"nutrition_per_serving":{"calories":562,"total_fat_g":28,"saturated_fat_g":4.5,"trans_fat_g":0,"cholesterol_mg":94,"sodium_mg":420,"total_carbs_g":27,"dietary_fiber_g":7,"total_sugars_g":5,"added_sugars_g":0,"protein_g":48,"vitamin_d_mcg":14,"calcium_mg":92,"iron_mg":3.8,"potassium_mg":1180},"notes":"Excellent source of omega-3 fatty acids from salmon. High in plant-based fiber from chickpeas. Sodium assumes moderate seasoning — actual may vary with salting habits."};
+    renderResults(preloaded);
+  });
+</script>
+</body>
+</html>
